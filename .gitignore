@@ -1,0 +1,16 @@
+﻿################################################################################
+# This .gitignore file was automatically created by Microsoft(R) Visual Studio.
+################################################################################
+
+/.vs/CVSpp
+/CVSpp/bin/Debug/net9.0
+/CVSpp/obj
+/obj
+/packages
+/UnitTests/bin/Debug/net9.0
+/UnitTests/obj
+/Validator/bin/Debug
+/Validator/obj/Debug
+/Utilities/bin/Debug/net9.0
+/Utilities/obj
+/.vs/ProjectEvaluation

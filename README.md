@@ -51,16 +51,16 @@ Project link: https://github.com/nelsonhf/CVSpp
 
 ### CVS++ headers
 
-A header is mandatory in CVS++ because, without it, almost all its advanced features are unavailable, turning the file into a simple CSV file. It is the first line of the file.
+Headers are mandatory in CVS++ because, without them, almost all its advanced features are unavailable, turning the file into a simple CSV file. They are the first line of the file.
 
 Even if not explicitly required, we will assume the following features:
 
 - The header fields are on a single line; there are no line breaks.
-  - Line breaks are CRLF ("\r\n"), LF ("\n"), or CR ("\r"). They depend on the operating system, and they are consistent throughout the file.
+  - Line breaks are CRLF ("\r\n") or LF ("\n"), but not CR ("\r") alone. They depend on the operating system, and they are consistent throughout the file.
 - The header does not contain empty fields or fields containing only whitespace, and all fields are unique.
   - The fields in the header are the column names, used to identify the data in the corresponding columns.
 - The fields in the header are separated by commas, pipes, tabs, or semicolons. This character is called the separator.
-  - The header determines the separator, which is the character that appears most often on that line and is not inside of a grouping or repetition definition.
+  - The header determines the separator, which is the character that appears most often on that line.
 	- For example, if the first line contains 3 commas, 2 pipes, and 1 tab, the separator will be a comma.
   - If there is a tie between two or more separators, the separator will be the first one that appears in the line.
 	- For example, if the first line contains 3 commas, 3 pipes, and 1 tab, and the comma appears before the pipe, it will be the separator.
@@ -71,7 +71,7 @@ Even if not explicitly required, we will assume the following features:
   - Header fields must not contain the separator character, as it would create parsing ambiguity in the file.
 - The header fields are not quoted, even if they contain special characters.
   - If a header field contains a comma, pipe, tab, or semicolon, it is considered part of the field name, and not as a separator.
-- For compatibility with other data formats, header fields should not contain whitespace and non-printable characters. If they do, they will be considered part of the field name, not an error.
+- For compatibility with other data formats, header fields should not contain whitespace and non-printable characters. If they do, they will be considered part of the field name, not a separator or an error.
 - For readability, header fields should not contain leading or trailing whitespace. If they do, the whitespace will be considered part of the field name, not an error.
   - Leading or trailing whitespace in header fields can be confusing, as names that appear the same will actually differ because of it.
 	- For example, "name" and " name " would be considered two different fields, which can lead to errors in data processing.
@@ -90,6 +90,6 @@ separator           ::= "," | "|" | "\t" | ";"
 item_separator      ::= "~" | separator_character
 component_separator ::= "^" | separator_character
 separator_character ::= "," | "|" | "\t" | ";" | "~" | "^" | "!" | "@" | "#" | "$" | "%" | "&" | "*" | "-" | "_" | "+" | "=" | "/" 
-                      | "?" | "<" | ">" | ":" | "'" | "`"
-end_of_line         ::= "\n" | "\r" | "\r\n"
+                      | "?" | "<" | ">" | ":" | "\"" | "'" | "`"
+end_of_line         ::= "\n" | "\r\n"
 ```
