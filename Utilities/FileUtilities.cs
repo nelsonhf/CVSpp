@@ -4,11 +4,11 @@ namespace Utilities
 {
     static public class FileUtilities
     {
-        public const string CRLF = "\r\n"; 
+        public const string CRLF = "\r\n";
         public const string CR = "\r";
         public const string LF = "\n";
 
-        static public int BufferSize {  get; set; }
+        static public int BufferSize { get; set; }
 
         // TODO: Support for other explicit encodings besides Unicode, e.g. ASCII, UTF8
         /// <summary>

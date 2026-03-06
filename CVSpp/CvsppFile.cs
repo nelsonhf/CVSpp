@@ -34,7 +34,7 @@
             }
 
             _fileStream.Position = 0;
-            EndOfLine = Utilities.FileUtilities.DetectEndOfLine( _fileStream ) ??
+            EndOfLine = Utilities.FileUtilities.DetectEndOfLine(_fileStream) ??
                         throw new FormatException($"Could not detect End-of-Line sequence in {fileName}");
 
             _fileStream.Position = 0;

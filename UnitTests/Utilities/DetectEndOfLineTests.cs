@@ -82,7 +82,7 @@ namespace UnitTests.Utilities
                 using (var stream = new MemoryStream(data, false))
                 {
                     string? result = FileUtilities.DetectEndOfLine(stream);
-                    Assert.Equal(result, FileUtilities.CR);
+                    Assert.Equal(FileUtilities.CR, result);
                 }
             }
 
@@ -93,7 +93,7 @@ namespace UnitTests.Utilities
                 using (var stream = new MemoryStream(data, false))
                 {
                     string? result = FileUtilities.DetectEndOfLine(stream);
-                    Assert.Equal(result, FileUtilities.CR);
+                    Assert.Equal(FileUtilities.CR, result);
                 }
             }
 
@@ -104,7 +104,7 @@ namespace UnitTests.Utilities
                 using (var stream = new MemoryStream(data, false))
                 {
                     string? result = FileUtilities.DetectEndOfLine(stream, bufferSize: data.Length);
-                    Assert.Equal(result, FileUtilities.CR);
+                    Assert.Equal(FileUtilities.CR, result);
                 }
             }
         }
@@ -118,7 +118,7 @@ namespace UnitTests.Utilities
                 using (var stream = new MemoryStream(data, false))
                 {
                     string? result = FileUtilities.DetectEndOfLine(stream);
-                    Assert.Equal(result, FileUtilities.LF);
+                    Assert.Equal(FileUtilities.LF, result);
                 }
             }
 
@@ -129,7 +129,7 @@ namespace UnitTests.Utilities
                 using (var stream = new MemoryStream(data, false))
                 {
                     string? result = FileUtilities.DetectEndOfLine(stream);
-                    Assert.Equal(result, FileUtilities.LF);
+                    Assert.Equal(FileUtilities.LF, result);
                 }
             }
 
@@ -140,7 +140,7 @@ namespace UnitTests.Utilities
                 using (var stream = new MemoryStream(data, false))
                 {
                     string? result = FileUtilities.DetectEndOfLine(stream, bufferSize: data.Length);
-                    Assert.Equal(result, FileUtilities.LF);
+                    Assert.Equal(FileUtilities.LF, result);
                 }
             }
         }
@@ -154,7 +154,7 @@ namespace UnitTests.Utilities
                 using (var stream = new MemoryStream(data, false))
                 {
                     string? result = FileUtilities.DetectEndOfLine(stream);
-                    Assert.Equal(result, FileUtilities.CRLF);
+                    Assert.Equal(FileUtilities.CRLF, result);
                 }
             }
 
@@ -165,7 +165,7 @@ namespace UnitTests.Utilities
                 using (var stream = new MemoryStream(data, false))
                 {
                     string? result = FileUtilities.DetectEndOfLine(stream);
-                    Assert.Equal(result, FileUtilities.CRLF);
+                    Assert.Equal(FileUtilities.CRLF, result);
                 }
             }
 
@@ -176,7 +176,7 @@ namespace UnitTests.Utilities
                 using (var stream = new MemoryStream(data, false))
                 {
                     string? result = FileUtilities.DetectEndOfLine(stream, bufferSize: data.Length);
-                    Assert.Equal(result, FileUtilities.CRLF);
+                    Assert.Equal(FileUtilities.CRLF, result);
                 }
             }
 
@@ -189,7 +189,7 @@ namespace UnitTests.Utilities
                 using (var stream = new MemoryStream(data, false))
                 {
                     string? result = FileUtilities.DetectEndOfLine(stream, bufferSize: 40);
-                    Assert.Equal(result, FileUtilities.CRLF);
+                    Assert.Equal(FileUtilities.CRLF, result);
                 }
             }
         }
