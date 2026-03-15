@@ -1,13 +1,12 @@
-﻿namespace CVSpp
+﻿using CVSpp.Interfaces;
+
+namespace CVSpp
 {
     public class Field : IField
     {
         public string Name { get; init; }
-
-        public bool IsRepeatable { get; init; } = false;
-
-        public char RepetitionDelimiter { get; init; } = IField.DefaultRepetitionDelimiter;
-
+        public IRepetition? Repetition { get; init; } = null;
+        public IComposition? Components { get; init; } = null;
         public Field(string name) => Name = name;
     }
 }

@@ -1,6 +1,8 @@
-﻿namespace CVSpp
+﻿using CVSpp.Interfaces;
+
+namespace CVSpp
 {
-    public class CvsppFile : IFieldsGroup
+    public class CvsppFile : IComposition
     {
         public const char Quote = '"';
 
@@ -14,9 +16,7 @@
 
         public char? Delimiter { get; private set; }
 
-        List<IField> IFieldsGroup.Fields => new List<IField>();
-
-        List<IFieldsGroup> IFieldsGroup.Groups => new List<IFieldsGroup>();
+        List<IField> IComposition.Fields => new List<IField>();
 
         private FileStream? _fileStream;
 
