@@ -68,14 +68,16 @@ Even if not explicitly required, we will assume the following features:
   - When the header defines repeated values or structured fields, the header field is easily identifiable by its definition, and the separator is the first character after the field definition.
 	- For example, if the header contains "id,notes[|],tags[;]", the separator is a comma, and the fields are "id", "notes", and "tags". The "notes" field contains values separated by a pipe, and the "tags" field contains values separated by a semicolon.
   - The separator is consistent throughout the file and matches the one used in the rest of the file.
-  - Header fields must not contain the separator character, as it would create parsing ambiguity in the file.
-- The header fields are not quoted, even if they contain special characters.
-  - If a header field contains a comma, pipe, tab, or semicolon, it is considered part of the field name, and not as a separator.
-- For compatibility with other data formats, header fields should not contain whitespace and non-printable characters. If they do, they will be considered part of the field name, not a separator or an error.
-- For readability, header fields should not contain leading or trailing whitespace. If they do, the whitespace will be considered part of the field name, not an error.
-  - Leading or trailing whitespace in header fields can be confusing, as names that appear the same will actually differ because of it.
-	- For example, "name" and " name " would be considered two different fields, which can lead to errors in data processing.
+- Header field names can only contain alphanumeric characters, dashes, and underscores.
+  - In particular, the header must not contain spaces, tabs, or other whitespace characters, before, after, or within field names. This is because whitespace can be easily overlooked and can lead to errors in data processing.
 - The header identifies the columns in the file and is not considered part of the data. Therefore, it is not included in the row count or in the data validation process.
+- A separator must not match a separator used in a higher-level structure.
+  - The separator in a repeated group cannot be the same as the separator in the header or in the repetition
+  - The separator in an embedded component cannot be the same as the separator in the header, in the containing field, in the containing field's repetition or any of its containers.
+	- For example, the header cannot contains "id,tags[;]^(global[;]^regional[,]^local^(a^b))", because:
+	  - The separator in the "global" component repetition is a semicolon (already used in the "tags" repetition field)
+	  - The separator in the "regional" component repetition is a comma (already used in the header)
+	  - The separator in the "local" component repetition is a caret (already used in the "tags" structured field).
 - Any error in the header will be treated as a file error and prevent validation of the rest of the file.
   - For example, if the header contains duplicate fields, the entire file will be considered invalid, and no further validation will be performed.
 
@@ -83,7 +85,7 @@ Even if not explicitly required, we will assume the following features:
 ```
 header              ::= field (separator field)* end_of_line
 field               ::= field_name (repetition_mark)* (component_list)*
-field_name          ::= non_empty_string
+field_name          ::= (ALPHA | DIGIT | "-" | "_")+
 repetition_mark     ::= "[]" | "[" item_separator "]"
 component_list      ::= component_separator "(" field (component_separator field)* ")"
 separator           ::= "," | "|" | "\t" | ";"
