@@ -1,12 +1,9 @@
 ﻿using CVSpp.Interfaces;
 using System.Runtime.CompilerServices;
-using System.Text;
 using System.Text.RegularExpressions;
 
 [assembly: InternalsVisibleTo("UnitTests")]
 
-// TODO: Use updated RFC (version 2, 2026-02-25) to implement the header parsing, especially the restriction on the use of
-// the escape character (backslash).
 namespace CVSpp
 {
     public class Header : IComposition
@@ -17,15 +14,13 @@ namespace CVSpp
         public const char Semicolon = ';';
         public const char OpenRepetition = '[';
         public const char CloseRepetition = ']';
-        public const char OpenGroup = '(';
-        public const char CloseGroup = ')';
+        public const char OpenComposition = '(';
+        public const char CloseComposition = ')';
 
         public static readonly char[] PossibleTopDelimiters = [Comma, Tab, Pipe, Semicolon];
         public static readonly char[] PossibleDelimiters =
             [Comma, Tab, Pipe, Semicolon, '~', '^', '!', '@', '#', '$', '%',
              '&','*', '-', '_', '+', '=', '/', '?', '<', '>', ':', '\'', '`'];
-        // Matches a position that is not preceded by a backslash or is preceded by pairs of backslashes (i.e., an escaped backslashes)
-        public static readonly string NotEscapedCharacterRegex = @"(?:\\\\)*(?<!\\)";
 
         public bool IsValid { get; init; } = false;
 
@@ -36,16 +31,6 @@ namespace CVSpp
         public List<IField> Fields { get; private set; }
 
         private string _headerLine;
-
-        [Obsolete("New strategy is to detect the delimiter first, then split the header line by the delimiter and process each field separately.")]
-        internal List<StructureBlock> _structureBlocks = new List<StructureBlock>();
-
-        [Obsolete("New strategy is to detect the delimiter first, then split the header line by the delimiter and process each field separately.")]
-        internal record StructureBlock
-        {
-            public int Position { get; init; }
-            public string? Value { get; init; }
-        }
 
         public Header(string headerLine)
         {
@@ -88,28 +73,28 @@ namespace CVSpp
             return null;
         }
 
-        // An unescaped repetition (open repetition followed by an optional character and a close repetition)
-        // "[]" or "[~]", etc., but not "\[]" or "\[~]", etc.
-        private static readonly string UnescapedRepetitionRegex = NotEscapedCharacterRegex + Regex.Escape(OpenRepetition.ToString()) + ".?" + NotEscapedCharacterRegex + Regex.Escape(CloseRepetition.ToString());
+        // Open repetition followed by an optional character and a close repetition. For example "[]" or "[~]", etc.
+        private static readonly string RepetitionRegex = Regex.Escape(OpenRepetition.ToString()) + ".?" + Regex.Escape(CloseRepetition.ToString());
 
-        static private FinderResult FindDelimiterAfterGroups(ref string headerline)
+        private static FinderResult FindDelimiterAfterGroups(ref string headerline)
         {
-            // The group delimiters, unescaped. The group may contain an optional repetition before the open group.
-            string UnescapedGroupRegex = 
+            // The group delimiters. The group may contain an optional repetition before the open group.
+            string CompositionRegex =
                 "(" +
                     "(" +
-                        "(" + UnescapedRepetitionRegex + ")?" +
-                        "(" + NotEscapedCharacterRegex + Regex.Escape(OpenGroup.ToString()) + ")" +
+                        "(" + RepetitionRegex + ")?" +
+                        "[" + Regex.Escape(new string(PossibleDelimiters)) + "]?" +
+                        "(" + Regex.Escape(OpenComposition.ToString()) + ")" +
                     ")" +
                     "|" +
-                    "(" + NotEscapedCharacterRegex + Regex.Escape(CloseGroup.ToString()) + ")" +
+                    "(" + Regex.Escape(CloseComposition.ToString()) + ")" +
                 ")";
 
             // Found a group (with or without a repetition).
             // The delimiter is the character immediately after the group, if any.
             // If the only group is at the end of the line, then remove the group and check for delimiters again,
             // using the other techniques (below).
-            var matches = Regex.Matches(headerline, UnescapedGroupRegex);
+            var matches = Regex.Matches(headerline, CompositionRegex);
             if (matches.Count > 0)
             {
                 var openGroupIndexes = new Stack<int>();
@@ -118,10 +103,10 @@ namespace CVSpp
                 {
                     switch (match.Value[match.Value.Length - 1])
                     {
-                        case OpenGroup:
+                        case OpenComposition:
                             openGroupIndexes.Push(match.Index);
                             break;
-                        case CloseGroup:
+                        case CloseComposition:
                             if (openGroupIndexes.Count == 0)
                             {
                                 // Syntax error: closing group without an opening group
@@ -169,13 +154,13 @@ namespace CVSpp
             return FinderResult.EmptyResult;
         }
 
-        static private FinderResult FindDelimiterAfterRepetitions(ref string headerline)
+        private static FinderResult FindDelimiterAfterRepetitions(ref string headerline)
         {
             // Found a repetition without a group (the group may have been removed by the previous step).
             // The delimiter is the character immediately after the repetition, if any.
             // If the only repetition is at the end of the line, then remove the repetition and check for delimiters again,
             // using the other techniques (below).
-            var matches = Regex.Matches(headerline, UnescapedRepetitionRegex);
+            var matches = Regex.Matches(headerline, RepetitionRegex);
             if (matches.Count > 0)
             {
                 foreach (Match match in matches)
@@ -203,7 +188,7 @@ namespace CVSpp
                             headerline = headerline.Remove(match.Index, i - match.Index + 1);
 
                             // At the end of the line, nothing else to check
-                            return FinderResult.SyntaxErrorResult;
+                            return FinderResult.EmptyResult;
                         }
                     }
                 }
@@ -212,17 +197,17 @@ namespace CVSpp
             return FinderResult.EmptyResult;
         }
 
-        static private FinderResult FindDelimiterInSimpleHeader(ref string headerline)
+        private static FinderResult FindDelimiterInSimpleHeader(ref string headerline)
         {
             // The group delimiters, unescaped
-            string UnescapedTopDelimiterRegex = NotEscapedCharacterRegex + "[" + Regex.Escape(new string(PossibleTopDelimiters)) + "]";
+            string TopDelimiterRegex = "[" + Regex.Escape(new string(PossibleTopDelimiters)) + "]";
 
             // Look for unescaped delimiters in the header line.
             // If there are no unescaped delimiters, return that the header doesn't have a delimiter.
             // If there is only one, we consider it as the delimiter.
             // If there are multiple, we consider the most frequent one as the delimiter, and if there is a tie, we consider
             // the first one as the delimiter.
-            var matches = Regex.Matches(headerline, UnescapedTopDelimiterRegex);
+            var matches = Regex.Matches(headerline, TopDelimiterRegex);
             switch (matches.Count)
             {
                 case 0:
@@ -252,368 +237,113 @@ namespace CVSpp
         private bool Parse()
         {
             Delimiter = DetectDelimiter(_headerLine);
-
-            // TODO: Using the detected delimiter, split the header line and use the fields to populate the Fields list
-
-            var cleanedHeader = SeparateFieldNames(_headerLine);
-            if (cleanedHeader == null)
+            
+            // If no delimiter is detected, split by null character to get the whole line as a single field
+            var fields = _headerLine.Split(Delimiter ?? '\0');
+            foreach (var fieldData in fields)
             {
-                return false;
-            }
+                if (string.IsNullOrWhiteSpace(fieldData))
+                {
+                    return false; // Field names cannot be empty or whitespace only
+                }
 
-            Delimiter = DetectDelimiter_XXX(cleanedHeader);
-
-            var nextStructureBlockIndex = 0;
-            var currentPosition = 0;
-
-            // If a delimiter is detected, split the header line by the delimiter and process each field separately
-            // If no delimiter is detected, treat the entire header line as a single field
-            var fieldNames = Delimiter == null ? [cleanedHeader] : cleanedHeader.Split((char)Delimiter);
-            foreach (var fieldName in fieldNames)
-            {
-                // Field names cannot be empty or whitespace only
-                if (string.IsNullOrWhiteSpace(fieldName))
+                if (TryCreateField(fieldData, out IField? field) == false)
                 {
                     return false;
                 }
 
-                if (!AddStructureToField(ref nextStructureBlockIndex, ref currentPosition, fieldName))
-                {
-                    return false;
-                }
+                Fields.Add(field!); // field is not null here, because TryCreateField returns false if it fails to create a field
             }
 
             return true;
         }
 
-        private bool AddStructureToField(ref int nextStructureBlockIndex, ref int currentPosition, in string name)
+        private static readonly string FieldRegex =
+            "^" +                                                               // Must check the first character
+            "([\\w-]+)" +                                                       // 1: Field name (letters, digits, underscores and hyphens)
+            "(" + RepetitionRegex + ")?" +                                      // 2: Optional repetition block
+            "(?:" +
+                "([" + Regex.Escape(new string(PossibleDelimiters)) + "]?)" +   // 3: Optional composition delimiter (precedes composition)
+                Regex.Escape(OpenComposition.ToString()) +                      // Composition start
+                "(.*)" +                                                        // 4: Composition content, including nested compositions
+                Regex.Escape(CloseComposition.ToString()) +                     // Composition end
+            ")?" +                                                              // The composition part is optional and can only happen once
+            "$";                                                                // Also check the end of the string
+        private bool TryCreateField(in string data, out IField? field)
         {
-            var repetitionData = string.Empty;
-
-            // Any more blocks to process?
-            if (_structureBlocks.Count() > nextStructureBlockIndex)
+            field = null;
+            var fieldData = Regex.Matches(data, FieldRegex);
+            if (fieldData.Count == 0)
             {
-                currentPosition += name.Length;
-                var block = _structureBlocks[nextStructureBlockIndex];
-                if (block.Position == currentPosition)
+                return false; // Syntax error in the field definition
+            }
+
+            var fieldName = fieldData[0].Groups[1].Value;
+            var repetition = fieldData[0].Groups[2]?.Value ?? string.Empty;
+            var delim = fieldData[0].Groups[3]?.Value;
+            var composition = fieldData[0].Groups[4]?.Value ?? string.Empty;
+
+            char delimiter = string.IsNullOrEmpty(delim) ? IComposition.DefaultComponentDelimiter : delim[0];
+
+            Composition? components = null;
+            if (composition != string.Empty)
+            {
+                try
                 {
-                    nextStructureBlockIndex++;
-
-                    // Block without a value? This should not happen, it's an error.
-                    if (block.Value == null)
+                    components = new Composition
                     {
-                        return false;
-                    }
-
-                    // Found a repetition without a group ([] or [~], etc.).
-                    if (block.Value[0] == OpenRepetition && block.Value.Length <= 3)
-                    {
-                        repetitionData = block.Value;
-                    }
-                    // Found a group
-                    else
-                    {
-                        // TODO: process the group
-                        return false;
-                    }
+                        Fields = [.. composition
+                                        .Split(delimiter)
+                                        .Select(componentData =>
+                                        {
+                                            if (TryCreateField(componentData, out IField? componentField))
+                                            {
+                                                return componentField!;
+                                            }
+                                            else
+                                            {
+                                                throw new FormatException($"Syntax error in component definition: {componentData}");
+                                            }
+                                        })],
+                        Delimiter = delimiter
+                    };
                 }
-
-                currentPosition++; // Add the field separator
-            }
-
-            CreateField(name, repetitionData);
-            return true;
-        }
-
-        private void CreateField(in string name, in string repetitionData)
-        {
-            bool isRepeatable = false;
-            char repetitionDelimiter = '\0';
-            if (repetitionData.Length > 0 && repetitionData[0] == OpenRepetition)
-            {
-                isRepeatable = true;
-                repetitionDelimiter = repetitionData.Length > 2 ? repetitionData[1] : IRepetition.DefaultRepetitionDelimiter;
-            }
-
-            Fields.Add(new Field(name)
-            {
-                Repetition = isRepeatable ? new Repetition(repetitionDelimiter) : null
-            });
-        }
-
-        [Obsolete("New strategy is to detect the delimiter first, then split the header line by the delimiter and process each field separately.")]
-        private class DelimiterInHeader
-        {
-            public char Delimiter { get; init; }
-            public int Position { get; init; }
-            public int Count { get; init; }
-        }
-
-        [Obsolete("New strategy is to detect the delimiter first, then split the header line by the delimiter and process each field separately.")]
-        private char? DetectDelimiter_XXX(string headerLine)
-        {
-            var dih = new List<DelimiterInHeader>();
-            char[] possibleDelimiters = [Comma, Tab, Pipe, Semicolon];
-            foreach (char delim in possibleDelimiters)
-            {
-                var pos = headerLine.IndexOf(delim);
-                if (pos >= 0)
+                catch (FormatException)
                 {
-                    dih.Add(new DelimiterInHeader
-                    {
-                        Delimiter = delim,
-                        Position = pos,
-                        Count = headerLine.Count(c => c == delim)
-                    });
+                    return false;
                 }
-            }
-
-            // No delimiters found; return null
-            switch (dih.Count())
-            {
-                case 0:
-                    return null;
-                case 1:
-                    return dih[0].Delimiter;
-                default:
-                    return dih.OrderByDescending(d => d.Count)
-                              .ThenBy(d => d.Position)
-                              .First().Delimiter;
-            }
-        }
-
-        [Obsolete("New strategy is to detect the delimiter first, then split the header line by the delimiter and process each field separately.")]
-        private enum State
-        {
-            Start = 0,
-            ReadMaybeStructureDelimiter,
-            ReadRepetition,
-            ReadStructure,
-            End
-        }
-
-        [Obsolete("New strategy is to detect the delimiter first, then split the header line by the delimiter and process each field separately.")]
-        internal string? SeparateFieldNames(string headerLine)
-        {
-            if (headerLine.IndexOfAny([OpenRepetition, OpenGroup]) == -1)
-            {
-                return headerLine; // No structures to separate
-            }
-
-            var cleanedHeader = new StringBuilder();
-
-            string DelimiterRegex = string.Empty;
-            DelimiterRegex += "[";
-            foreach (char c in PossibleDelimiters)
-            {
-                DelimiterRegex += Regex.Escape(c.ToString());
-            }
-            DelimiterRegex += "]";
-
-            string NamesRegEx = ".*?";
-            string RepetitionRegEx = Regex.Escape(OpenRepetition.ToString()) + DelimiterRegex + "?" + Regex.Escape(CloseRepetition.ToString());
-            // Group regex ends with an open group, to allow for nested groups. The closing group will be found separately.
-            string GroupRegEx = $"({RepetitionRegEx})?{DelimiterRegex}?" + Regex.Escape(OpenGroup.ToString());
-            string AnyStructureRegEx = $"({GroupRegEx})|({RepetitionRegEx})";
-            string FinalRegEx = $"({NamesRegEx})({AnyStructureRegEx})";
-
-            const int fullMatchIndex = 0;
-            const int namesIndex = 1;
-            const int groupIndex = 3;
-            const int repetitionIndex = 5;
-
-            // Group[0] is the complete match
-            // Group[1] is Names and field delimiters before the structure
-            // Group[2] is Any Structure (if found)
-            // TODO: Account for nested groups
-            // Group[3] is Group Regex (if found)
-            // Group[4] is the Repetition in the Group Regex (if found)
-            // Group[5] is the Repetition without a group (if found)
-
-
-            int position = 0;
-            while (true)
-            {
-                var match = Regex.Match(headerLine, FinalRegEx);
-                if (match.Success)
+                if (repetition != string.Empty)
                 {
-                    if (match.Groups[namesIndex].Length == 0)
+                    field = new Field(fieldName)
                     {
-                        return null; // Error: structure without a name
-                    }
-
-                    cleanedHeader.Append(match.Groups[namesIndex].Value);
-
-                    position += match.Groups[namesIndex].Length;
-                    var groupValue = string.Empty;
-                    foreach (int index in (int[])[groupIndex, repetitionIndex])
-                    {
-                        if (match.Groups[index].Length > 0)
-                        {
-                            if (index == groupIndex)
-                            {
-                                groupValue = FindClosingGroup(headerLine, match.Groups[fullMatchIndex].Length);
-                            }
-
-                            _structureBlocks.Add(new StructureBlock
-                            {
-                                Position = position,
-                                Value = match.Groups[index].Value + groupValue
-                            });
-                        }
-                    }
-#if false
-                    if (match.Groups[3].Length != 0)
-                    {
-                        // TODO: Account for nested groups
-                        _structureBlocks.Add(new StructureBlock
-                        {
-                            Position = match.Groups[1].Length,
-                            Value = match.Groups[3].Value
-                        });
-                    }
-
-                    // Found a Repetition without a group. Save it in a block.
-                    if (match.Groups[5].Length != 0)
-                    {
-                        _structureBlocks.Add(new StructureBlock
-                        {
-                            Position = match.Groups[1].Length,
-                            Value = match.Groups[5].Value
-                        });
-                    }
-#endif
-
-                    // Skip everything that was found
-                    headerLine = headerLine.Substring(match.Groups[0].Length + groupValue.Length);
+                        Repetition = new Repetition(repetition[1] == CloseRepetition ? IRepetition.DefaultRepetitionDelimiter : repetition[1]),
+                        Components = components
+                    };
                 }
                 else
                 {
-                    cleanedHeader.Append(headerLine);
-                    break;
-                }
-            }
-#if false
-            var currentBlock = new StringBuilder();
-            var delimiters = new Stack<char>();
-//            char? lastDelimiter = null;
-            char? lastChar = null;
-            bool readingSpaces = false;
-
-            State state = State.Start;
-
-            for (int i = 0; i < headerLine.Length; i++)
-            {
-                char c = headerLine[i];
-                switch(state)
-                {
-                    case State.Start:
-                        lastChar = c;
-                        if (c == ' ')
-                        {
-                            readingSpaces = true;
-                        }
-
-                        state = State.ReadMaybeStructureDelimiter;
-                        break;
-
-                    case State.ReadMaybeStructureDelimiter:
-                        if (c == OpenRepetition)
-                        {
-                            if (readingSpaces)
-                            {
-                                return null; // non-whitespace name is mandatory before repetition
-                            }
-
-                            cleanedHeader.Append(lastChar);
-                            lastChar = c;
-                            state = State.ReadRepetition;
-                            break;
-                        }
-                        if (c == OpenGroup)
-                        {
-                            if (readingSpaces)
-                            {
-                                return null; // non-whitespace name is mandatory before group
-                            }
-
-                            lastChar = c;
-                            state = State.ReadStructure;
-                            break;
-                        }
-
-                        cleanedHeader.Append(lastChar);
-                        lastChar = c;
-                        if (c != ' ')
-                        {
-                            readingSpaces = false;
-                        }
-
-                        break;
-
-                    case State.ReadRepetition:
-                        currentBlock.Append(lastChar);
-                        if (c != CloseRepetition)
-                        {
-                            lastChar = c;
-                            break;
-                        }
-
-                        currentBlock.Append(c);
-                        _structureBlocks.Add(new StructureBlock
-                        {
-                            Position = cleanedHeader.Length,
-                            Value = currentBlock.ToString()
-                        });
-
-                        currentBlock.Clear();
-                        readingSpaces = true;
-                        state = State.ReadMaybeStructureDelimiter;
-                        lastChar = null;
-                        break;
-
-                    case State.ReadStructure:
-                        throw new NotImplementedException();
-                        break;
-
-                    case State.End:
-                        break;
-                }
-            }
-
-            cleanedHeader.Append(lastChar);
-
-#endif
-
-            return cleanedHeader.ToString();
-        }
-
-        // TODO: Account for escaped groups, e.g. \( and \) (see UnEscapeCharacterRegex)
-        private string FindClosingGroup(string headerLine, int startPosition)
-        {
-            int openGroups = 1;
-            var groupValue = new StringBuilder();
-            for (int i = startPosition; i < headerLine.Length; i++)
-            {
-                char c = headerLine[i];
-                if (c == OpenGroup)
-                {
-                    openGroups++;
-                }
-                else if (c == CloseGroup)
-                {
-                    openGroups--;
-                    if (openGroups == 0)
+                    field = new Field(fieldName)
                     {
-                        groupValue.Append(c);
-                        return groupValue.ToString();
-                    }
+                        Components = components
+                    };
                 }
-
-                groupValue.Append(c);
+            }
+            else
+            {
+                if (repetition != string.Empty)
+                {
+                    field = new Field(fieldName)
+                    {
+                        Repetition = new Repetition(repetition[1] == CloseRepetition ? IRepetition.DefaultRepetitionDelimiter : repetition[1])
+                    };
+                }
+                else
+                {
+                    field = new Field(fieldName);
+                }
             }
 
-            return string.Empty; // Error: no closing group found
+            return true;
         }
     }
 }

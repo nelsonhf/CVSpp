@@ -1,6 +1,4 @@
-﻿using System.ComponentModel;
-
-namespace CVSpp.Interfaces
+﻿namespace CVSpp.Interfaces
 {
     public interface IField
     {

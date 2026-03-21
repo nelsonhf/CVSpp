@@ -23,6 +23,38 @@ namespace UnitTests.Cvspp
                 Assert.False(header.IsValid, "Header incorrectly parsed as valid");
             }
 
+            [Theory]
+            [InlineData(" name,address,city")]
+            [InlineData("name ,address,city")]
+            [InlineData("my name,address,city")]
+            [InlineData("name, address,city")]
+            [InlineData("name,address ,city")]
+            [InlineData("name,my address,city")]
+            [InlineData("name,address, city")]
+            [InlineData("name,address,city ")]
+            [InlineData("name,address,my city")]
+            public void HeaderWithFieldNameContainingSpaces_NotValid(string headerLine)
+            {
+                var header = new Header(headerLine);
+                Assert.False(header.IsValid, "Header incorrectly parsed as valid");
+            }
+
+            [Theory]
+            [InlineData("|name,address,city")]
+            [InlineData("name|,address,city")]
+            [InlineData("my|name,address,city")]
+            [InlineData("name,|address,city")]
+            [InlineData("name,address|,city")]
+            [InlineData("name,my|address,city")]
+            [InlineData("name,address,|city")]
+            [InlineData("name,address,city|")]
+            [InlineData("name,address,my|city")]
+            public void HeaderWithFieldNameContainingPossibleDelimiter_NotValid(string headerLine)
+            {
+                var header = new Header(headerLine);
+                Assert.False(header.IsValid, "Header incorrectly parsed as valid");
+            }
+
             [Fact]
             public void HeaderWithTwoRepetitionsForSameFieldAndNoDelimiter_NotValid()
             {
@@ -115,14 +147,14 @@ namespace UnitTests.Cvspp
                 [InlineData(Header.Tab, new string[] { "name", "address", "city" })]
                 [InlineData(Header.Pipe, new string[] { "name", "address", "city", "state" })]
                 [InlineData(Header.Semicolon, new string[] { "name", "address", "city", "state", "country" })]
-                public void HeaderWithManyFields_ValidDelimiterIsCorrectHeaderHasFieldsInOrder(char delimiter, string[] fields)
+                public void HeaderWithManyFields_ValidDelimiterIsCorrectHeaderHasFieldsInOrder(char delimiter, string[] names)
                 {
-                    var headerLine = string.Join(delimiter, fields);
+                    var headerLine = string.Join(delimiter, names);
                     var header = new Header(headerLine);
                     Assert.True(header.IsValid);
                     Assert.Equal(expected: delimiter, actual: header.Delimiter);
-                    Assert.Equal(expected: fields.Length, actual: header.Fields.Count());
-                    Assert.Equal(expected: fields, actual: header.Fields.Select(f => f.Name));
+                    Assert.Equal(expected: names.Length, actual: header.Fields.Count);
+                    Assert.Equal(expected: names, actual: header.Fields.Select(f => f.Name));
                     foreach (var field in header.Fields)
                     {
                         Assert.Null(field.Repetition);
@@ -130,22 +162,18 @@ namespace UnitTests.Cvspp
                 }
 
                 [Theory]
-                // space before field name
-                [InlineData(Header.Comma, new string[] { "name", " address" })]
-                // space before and after field name
-                [InlineData(Header.Tab, new string[] { "name", "address ", " city " })]
-                // space after field name and space between field names
-                [InlineData(Header.Pipe, new string[] { "name  ", "address", "city   state" })]
-                // space between field names and multiple spaces between field names
-                [InlineData(Header.Semicolon, new string[] { "name", "address city      state", "country" })]
-                public void HeaderWithFieldsWithSpaces_ValidDelimiterIsCorrectHeaderHasFieldsInOrderAndSpacesPreserved(char delimiter, string[] fields)
+                [InlineData(Header.Comma, new string[] { "NAME", "ADDRESS" })]
+                [InlineData(Header.Tab, new string[] { "NAME", "ADDRESS", "CITY" })]
+                [InlineData(Header.Pipe, new string[] { "NAME", "ADDRESS", "CITY", "STATE" })]
+                [InlineData(Header.Semicolon, new string[] { "NAME", "ADDRESS", "CITY", "STATE", "COUNTRY" })]
+                public void HeaderWithManyFieldsNamesAreUppercase_ValidDelimiterIsCorrectHeaderHasFieldsInOrder(char delimiter, string[] names)
                 {
-                    var headerLine = string.Join(delimiter, fields);
+                    var headerLine = string.Join(delimiter, names);
                     var header = new Header(headerLine);
                     Assert.True(header.IsValid);
                     Assert.Equal(expected: delimiter, actual: header.Delimiter);
-                    Assert.Equal(expected: fields.Length, actual: header.Fields.Count());
-                    Assert.Equal(expected: fields, actual: header.Fields.Select(f => f.Name));
+                    Assert.Equal(expected: names.Length, actual: header.Fields.Count);
+                    Assert.Equal(expected: names, actual: header.Fields.Select(f => f.Name));
                     foreach (var field in header.Fields)
                     {
                         Assert.Null(field.Repetition);
@@ -153,21 +181,56 @@ namespace UnitTests.Cvspp
                 }
 
                 [Theory]
-                // valid comma delimiter but last field contains a tab character (delimiter not chosen)
-                [InlineData(Header.Comma, "name,address\tcity", new string[] { "name", "address\tcity" })]
-                // valid comma delimiter (most frequent candidate), but first field contains a tab character (delimiter not chosen)
-                [InlineData(Header.Comma, "name\taddress,city,state", new string[] { "name\taddress", "city", "state" })]
-                // valid comma delimiter (most frequent candidate), but multiple other delimiter candidates are present
-                [InlineData(Header.Comma, "name\taddress,city|state,country", new string[] { "name\taddress", "city|state", "country" })]
-                // valid tab delimiter (most frequent candidate appearing first), but multiple other delimiter candidates are present
-                [InlineData(Header.Tab, "name\taddress,city|state,county;country\tzip", new string[] { "name", "address,city|state,county;country", "zip" })]
-                public void HeaderWithManyFieldsAndDelimiters_ValidDelimiterIsFirstCorrectHeaderHasFieldWithDelimiterNotChosen(char delimiter, string headerLine, string[] fields)
+                [InlineData(Header.Comma, new string[] { "nAME", "AddRESS" })]
+                [InlineData(Header.Tab, new string[] { "NaME", "AdDrEsS", "CIty" })]
+                [InlineData(Header.Pipe, new string[] { "NAmE", "ADdREsS", "cITy", "stAte" })]
+                [InlineData(Header.Semicolon, new string[] { "NAMe", "aDDrESs", "CitY", "State", "cOUNTRY" })]
+                public void HeaderWithManyFieldsNamesAreMixedCase_ValidDelimiterIsCorrectHeaderHasFieldsInOrder(char delimiter, string[] names)
                 {
+                    var headerLine = string.Join(delimiter, names);
                     var header = new Header(headerLine);
                     Assert.True(header.IsValid);
                     Assert.Equal(expected: delimiter, actual: header.Delimiter);
-                    Assert.Equal(expected: fields.Length, actual: header.Fields.Count());
-                    Assert.Equal(expected: fields, actual: header.Fields.Select(f => f.Name));
+                    Assert.Equal(expected: names.Length, actual: header.Fields.Count);
+                    Assert.Equal(expected: names, actual: header.Fields.Select(f => f.Name));
+                    foreach (var field in header.Fields)
+                    {
+                        Assert.Null(field.Repetition);
+                    }
+                }
+
+                [Theory]
+                [InlineData(Header.Comma, new string[] { "1nAME", "22AddRESS" })]
+                [InlineData(Header.Tab, new string[] { "Na3ME", "Ad4DrE5sS", "C1ty" })]
+                [InlineData(Header.Pipe, new string[] { "NAm3", "ADdREs5", "cIT4", "stAt3" })]
+                [InlineData(Header.Semicolon, new string[] { "1NAMe1", "a2DDrES3s", "Ci45tY", "S6789", "999" })]
+                public void HeaderWithManyFieldsNamesHaveNumbers_ValidDelimiterIsCorrectHeaderHasFieldsInOrder(char delimiter, string[] names)
+                {
+                    var headerLine = string.Join(delimiter, names);
+                    var header = new Header(headerLine);
+                    Assert.True(header.IsValid);
+                    Assert.Equal(expected: delimiter, actual: header.Delimiter);
+                    Assert.Equal(expected: names.Length, actual: header.Fields.Count);
+                    Assert.Equal(expected: names, actual: header.Fields.Select(f => f.Name));
+                    foreach (var field in header.Fields)
+                    {
+                        Assert.Null(field.Repetition);
+                    }
+                }
+
+                [Theory]
+                [InlineData(Header.Comma, new string[] { "_nAME", "--AddRESS" })]
+                [InlineData(Header.Tab, new string[] { "Na_ME", "Ad-DrE-sS", "C_1-ty" })]
+                [InlineData(Header.Pipe, new string[] { "NAm3_", "ADdREs5-_", "cIT_", "stAt-" })]
+                [InlineData(Header.Semicolon, new string[] { "1_NAMe1_", "a2-DDrES-3s", "Ci_-45-_tY", "S67-89", "9_9_9" })]
+                public void HeaderWithManyFieldsNamesHaveDashesAndUnderscore_ValidDelimiterIsCorrectHeaderHasFieldsInOrder(char delimiter, string[] names)
+                {
+                    var headerLine = string.Join(delimiter, names);
+                    var header = new Header(headerLine);
+                    Assert.True(header.IsValid);
+                    Assert.Equal(expected: delimiter, actual: header.Delimiter);
+                    Assert.Equal(expected: names.Length, actual: header.Fields.Count);
+                    Assert.Equal(expected: names, actual: header.Fields.Select(f => f.Name));
                     foreach (var field in header.Fields)
                     {
                         Assert.Null(field.Repetition);
@@ -181,7 +244,7 @@ namespace UnitTests.Cvspp
                 public void HeaderWithOneRepetitionFieldWithDefaultDelimiter_NoFieldDelimiterRepetitionDelimiterIsDefaultFieldIsRepeatable()
                 {
                     var header = new Header("name[]");
-                    Assert.True(header.IsValid, "Header is not valid");
+                    Assert.True(header.IsValid, "Header incorrectly parsed as not valid");
                     Assert.Null(header.Delimiter);
                     Assert.Single(header.Fields);
                     Assert.Equal(expected: "name", actual: header.Fields.First().Name);
@@ -193,7 +256,7 @@ namespace UnitTests.Cvspp
                 public void HeaderWithOneRepetitionFieldWithExplicitDelimiter_NoFieldDelimiterFoundRepetitionDelimiterFieldIsRepeatable()
                 {
                     var header = new Header("name[|]");
-                    Assert.True(header.IsValid, "Header is not valid");
+                    Assert.True(header.IsValid, "Header incorrectly parsed as not valid");
                     Assert.Null(header.Delimiter);
                     Assert.Single(header.Fields);
                     Assert.Equal(expected: "name", actual: header.Fields.First().Name);
@@ -205,7 +268,7 @@ namespace UnitTests.Cvspp
                 public void HeaderWithOneRepetitionFieldAndOneNoRepetition_ValidCorrectDelimitersRepetitionAndNames()
                 {
                     var header = new Header("name[|],address");
-                    Assert.True(header.IsValid, "Header is not valid");
+                    Assert.True(header.IsValid, "Header incorrectly parsed as not valid");
                     Assert.Equal(expected: ',', actual: header.Delimiter);
                     Assert.Equal(expected: 2, actual: header.Fields.Count());
 
@@ -223,7 +286,7 @@ namespace UnitTests.Cvspp
                 public void HeaderWithOneNoRepetitionFieldAndOneRepetition_ValidCorrectDelimitersRepetitionAndNames()
                 {
                     var header = new Header("name,address[%]");
-                    Assert.True(header.IsValid, "Header is not valid");
+                    Assert.True(header.IsValid, "Header incorrectly parsed as not valid");
                     Assert.Equal(expected: ',', actual: header.Delimiter);
                     Assert.Equal(expected: 2, actual: header.Fields.Count());
 
@@ -241,7 +304,7 @@ namespace UnitTests.Cvspp
                 public void HeaderWithTwoRepetitionFieldsAndSameDelimiter_ValidCorrectDelimitersRepetitionAndNames()
                 {
                     var header = new Header("name[!],address[!]");
-                    Assert.True(header.IsValid, "Header is not valid");
+                    Assert.True(header.IsValid, "Header incorrectly parsed as not valid");
                     Assert.Equal(expected: ',', actual: header.Delimiter);
                     Assert.Equal(expected: 2, actual: header.Fields.Count());
 
@@ -260,7 +323,7 @@ namespace UnitTests.Cvspp
                 public void HeaderWithTwoRepetitionFieldsAndDifferentDelimiter_ValidCorrectDelimitersRepetitionAndNames()
                 {
                     var header = new Header("name[!],address[#]");
-                    Assert.True(header.IsValid, "Header is not valid");
+                    Assert.True(header.IsValid, "Header incorrectly parsed as not valid");
                     Assert.Equal(expected: ',', actual: header.Delimiter);
                     Assert.Equal(expected: 2, actual: header.Fields.Count());
 
@@ -279,7 +342,7 @@ namespace UnitTests.Cvspp
                 public void HeaderWithAMixOfRepetitionFieldsAndDelimiter_ValidCorrectDelimitersRepetitionAndNames()
                 {
                     var header = new Header("name[!],address,city,state[*],county,country[-]");
-                    Assert.True(header.IsValid, "Header is not valid");
+                    Assert.True(header.IsValid, "Header incorrectly parsed as not valid");
                     Assert.Equal(expected: ',', actual: header.Delimiter);
                     Assert.Equal(expected: 6, actual: header.Fields.Count());
 
@@ -322,24 +385,102 @@ namespace UnitTests.Cvspp
                     Assert.Null(header.Delimiter);
                     Assert.Single(header.Fields);
                     Assert.Equal(expected: "name", actual: header.Fields.First().Name);
+
                     Assert.Null(header.Fields.First().Repetition);
-                    Assert.Equal(expected: IComposition.DefaultComponentDelimiter, actual: header.Fields.First().Components!.Delimiter);
+
+                    var components = header.Fields.First().Components;
+                    Assert.NotNull(components);
+                    Assert.Equal(components!.Delimiter, IComposition.DefaultComponentDelimiter);
+                    Assert.Equal(expected: 2, actual: components!.Fields.Count);
+                    Assert.Equal(expected: "first", actual: components!.Fields[0].Name);
+                    Assert.Equal(expected: "last", actual: components!.Fields[1].Name);
                 }
             }
+
             public class HeaderWithRepetitionAndGroupFields
             {
-                [Fact(Skip = "AI generated. Needs review.")]
-                public void HeaderWithGroupFieldWithRepetition_DefaultDelimiterCorrectNames()
+                [Fact]
+                public void HeaderWithGroupFieldWithRepetitionBothWithImplicitDelimiters_DefaultDelimitersAndCorrectNames()
                 {
-                    var header = new Header("name[|](first^last)");
-                    Assert.True(header.IsValid, "Header is not valid");
+                    var header = new Header("name[](first^last)");
+                    Assert.True(header.IsValid, "Header incorrectly parsed as not valid");
                     Assert.Null(header.Delimiter);
                     Assert.Single(header.Fields);
                     Assert.Equal(expected: "name", actual: header.Fields.First().Name);
 
                     var repetition = header.Fields.First().Repetition;
                     Assert.NotNull(repetition);
-                    Assert.Equal(expected: '|', actual: repetition!.RepetitionDelimiter);
+                    Assert.Equal(expected: IRepetition.DefaultRepetitionDelimiter, actual: repetition.RepetitionDelimiter);
+
+                    var components = header.Fields.First().Components;
+                    Assert.NotNull(components);
+                    Assert.Equal(expected: IComposition.DefaultComponentDelimiter, actual: components!.Delimiter);
+                    Assert.Equal(expected: 2, actual: components!.Fields.Count);
+                    Assert.Equal(expected: "first", actual: components!.Fields[0].Name);
+                    Assert.Equal(expected: "last", actual: components!.Fields[1].Name);
+                }
+
+                [Fact]
+                public void HeaderWithGroupFieldWithRepetitionAndExplicitRepetitionDelimiter_CorrectDelimitersAndCorrectNames()
+                {
+                    var header = new Header("name[|](first^last)");
+                    Assert.True(header.IsValid, "Header incorrectly parsed as not valid");
+                    Assert.Null(header.Delimiter);
+                    Assert.Single(header.Fields);
+                    Assert.Equal(expected: "name", actual: header.Fields.First().Name);
+
+                    var repetition = header.Fields.First().Repetition;
+                    Assert.NotNull(repetition);
+                    Assert.Equal(expected: '|', actual: repetition.RepetitionDelimiter);
+
+                    var components = header.Fields.First().Components;
+                    Assert.NotNull(components);
+                    Assert.Equal(expected: IComposition.DefaultComponentDelimiter, actual: components!.Delimiter);
+                    Assert.Equal(expected: 2, actual: components!.Fields.Count);
+                    Assert.Equal(expected: "first", actual: components!.Fields[0].Name);
+                    Assert.Equal(expected: "last", actual: components!.Fields[1].Name);
+                }
+
+                [Fact]
+                public void HeaderWithGroupFieldWithExplicitDelimiterAndRepetition_CorrectDelimitersAndCorrectNames()
+                {
+                    var header = new Header("name[]#(first#last)");
+                    Assert.True(header.IsValid, "Header incorrectly parsed as not valid");
+                    Assert.Null(header.Delimiter);
+                    Assert.Single(header.Fields);
+                    Assert.Equal(expected: "name", actual: header.Fields.First().Name);
+
+                    var repetition = header.Fields.First().Repetition;
+                    Assert.NotNull(repetition);
+                    Assert.Equal(expected: IRepetition.DefaultRepetitionDelimiter, actual: repetition.RepetitionDelimiter);
+
+                    var components = header.Fields.First().Components;
+                    Assert.NotNull(components);
+                    Assert.Equal(expected: '#', actual: components!.Delimiter);
+                    Assert.Equal(expected: 2, actual: components!.Fields.Count);
+                    Assert.Equal(expected: "first", actual: components!.Fields[0].Name);
+                    Assert.Equal(expected: "last", actual: components!.Fields[1].Name);
+                }
+
+                [Fact]
+                public void HeaderWithGroupFieldWithRepetitionBothWithExplicitDelimiter_CorrectDelimitersAndCorrectNames()
+                {
+                    var header = new Header("name[|]!(first!last)");
+                    Assert.True(header.IsValid, "Header incorrectly parsed as not valid");
+                    Assert.Null(header.Delimiter);
+                    Assert.Single(header.Fields);
+                    Assert.Equal(expected: "name", actual: header.Fields.First().Name);
+
+                    var repetition = header.Fields.First().Repetition;
+                    Assert.NotNull(repetition);
+                    Assert.Equal(expected: '|', actual: repetition.RepetitionDelimiter);
+
+                    var components = header.Fields.First().Components;
+                    Assert.NotNull(components);
+                    Assert.Equal(expected: '!', actual: components!.Delimiter);
+                    Assert.Equal(expected: 2, actual: components!.Fields.Count);
+                    Assert.Equal(expected: "first", actual: components!.Fields[0].Name);
+                    Assert.Equal(expected: "last", actual: components!.Fields[1].Name);
                 }
             }
         }
@@ -364,18 +505,6 @@ namespace UnitTests.Cvspp
                 [InlineData("name|address|city", '|')]
                 [InlineData("name;address;city", ';')]
                 public void HeaderWithManyFields_ValidDelimiterIsCorrect(string headerLine, char delimiter)
-                {
-                    var detectedDelimiter = Header.DetectDelimiter(headerLine);
-                    Assert.Equal(expected: delimiter, actual: detectedDelimiter);
-                }
-
-                [Theory]
-                [InlineData("name\\,address\tcity", '\t')]
-                [InlineData("name,address\\|city", ',')]
-                [InlineData("name\\,address\\|city;state", ';')]
-                [InlineData("name\\,address\\|city;state,country", ';')]
-                [InlineData("name\\,address\\|city;state,county|country|zip", '|')]
-                public void HeaderWithManyFieldsAndEscapedAndRegularDelimiter_ValidDelimiterIsCorrect(string headerLine, char delimiter)
                 {
                     var detectedDelimiter = Header.DetectDelimiter(headerLine);
                     Assert.Equal(expected: delimiter, actual: detectedDelimiter);

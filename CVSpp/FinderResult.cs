@@ -1,5 +1,4 @@
-﻿
-namespace CVSpp
+﻿namespace CVSpp
 {
     public record struct FinderResult
     {
