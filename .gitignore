@@ -15,3 +15,6 @@
 /Utilities/obj
 /.vs/ProjectEvaluation
 /.vs/CopilotSnapshots/BF42AEC0E98386489C4567E64F609E43
+/.vs
+/favorites.json
+/.gitignore
