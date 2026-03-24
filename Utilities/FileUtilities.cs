@@ -10,34 +10,34 @@ namespace Utilities
 
         static public int BufferSize { get; set; }
 
-        // TODO: Support for other explicit encodings besides Unicode, e.g. ASCII, UTF8
+        // TODO: Support for other explicit encodings besides UTF-8, e.g. ASCII, Unicode
         /// <summary>
         /// Detects the end-of-line sequence used in the provided stream and returns it as a string.
         /// </summary>
         /// <param name="stream">The stream to analyze for end-of-line sequences. Must be readable.</param>
-        /// <param name="encoding">The encoding used in the stream. Unicode is the default.</param>
+        /// <param name="encoding">The encoding used in the stream. UTF-8 is the default.</param>
         /// <param name="bufferSize">Size of the buffer used to read the stream. Default is 1024.</param>
         /// <returns>
-        /// A string representing the detected end-of-line sequence (such as "\r\n", "\n", or "\r").
+        /// A string representing the detected end-of-line sequence (such as "\r\n" or "\n").
         /// Returns null if no end-of-line sequence is found or if the stream is not readable.
         /// </returns>
         /// <remarks>
         /// The method reads from the current position of the stream and searches for common
-        /// end-of-line sequences. It supports detection of CRLF ("\r\n"), LF ("\n"), and CR ("\r").
+        /// end-of-line sequences. It supports detection of CRLF ("\r\n") and LF ("\n").
         /// The stream's position may be advanced during the operation.
-        /// IMPORTANT: Only Unicode is currently supported
+        /// IMPORTANT: Only UTF-8 is currently supported
         /// </remarks>
         public static string? DetectEndOfLine(this Stream stream, Encoding? encoding = null, int bufferSize = 1024)
         {
             var buffer = new byte[bufferSize];
             string data;
 
-            if (encoding != null && encoding != Encoding.Unicode)
+            if (encoding != null && encoding != Encoding.UTF8)
             {
-                throw new ArgumentException(nameof(encoding), $"{encoding} is not currently supported, only Unicode");
+                throw new ArgumentException(nameof(encoding), $"{encoding} is not currently supported, only UTF-8");
             }
 
-            encoding ??= Encoding.Unicode;
+            encoding ??= Encoding.UTF8;
 
             // stream must be readable
             if (!stream.CanRead)
@@ -61,7 +61,7 @@ namespace Utilities
                         return null;
                     }
 
-                    data = Encoding.Unicode.GetString(buffer, 0, bytesRead);
+                    data = Encoding.UTF8.GetString(buffer, 0, bytesRead);
 
                     if (data.Contains(CRLF))
                     {
@@ -78,20 +78,20 @@ namespace Utilities
                         int dataSize = data.Length;
                         if (data.IndexOf(CR, 0, dataSize) < dataSize - 1)
                         {
-                            return CR;
+                            return null; // CR not followed by LF is not a valid End-of-Line sequence.
                         }
 
                         // Edge case.
                         // CR is the last character in the buffer.
                         // Try to read the next character in the file.
-                        // If it doesn't exist, the file ended with a CR, so that is the end of line.
-                        // If it exists and it is not a LF, the separator is CR.
+                        // If it doesn't exist, the file ended with a CR, which is an error.
+                        // If it exists and it is not a LF, it is an error.
                         // If it is LF, then the separator is CRLF, and it split when we read the buffer
                         var nextChar = new byte[1];
                         int bytesReadHere = stream.Read(nextChar, 0, 1);
-                        if (bytesReadHere == 0 || nextChar[0] != LF[0])
+                        if (bytesReadHere == 0 || nextChar[0] != CRLF[1])
                         {
-                            return CR;
+                            return null; // CR not followed by LF is not a valid End-of-Line sequence.
                         }
                         else
                         {

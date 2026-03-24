@@ -50,7 +50,7 @@ namespace UnitTests.Utilities
             [Fact]
             public void DataWithoutEndOfLine_ReturnNull()
             {
-                var data = Encoding.Unicode.GetBytes("abcdef");
+                var data = Encoding.UTF8.GetBytes("abcdef");
                 using (var stream = new MemoryStream(data, false))
                 {
                     string? result = FileUtilities.DetectEndOfLine(stream);
@@ -64,47 +64,44 @@ namespace UnitTests.Utilities
             [Fact]
             public void LongDataWithoutEndOfFile_ReturnNull()
             {
-                var data = Encoding.Unicode.GetBytes("abcdefghijklmnopqrstuvwxyz");
+                var data = Encoding.UTF8.GetBytes("abcdefghijklmnopqrstuvwxyz");
                 using (var stream = new MemoryStream(data, false))
                 {
                     string? result = FileUtilities.DetectEndOfLine(stream, bufferSize: 20);
                     Assert.Null(result);
                 }
             }
-        }
 
-        public class EndOfLineIsCRTests
-        {
             [Fact]
-            public void DataWithCRInTheMiddle_ReturnCR()
+            public void DataWithCRInTheMiddleAndNoOtherEndOfLine_ReturnNull()
             {
-                var data = Encoding.Unicode.GetBytes("abcdefghij" + FileUtilities.CR + "klmnopqrstuvwxyz");
+                var data = Encoding.UTF8.GetBytes("abcdefghij" + FileUtilities.CR + "klmnopqrstuvwxyz");
                 using (var stream = new MemoryStream(data, false))
                 {
                     string? result = FileUtilities.DetectEndOfLine(stream);
-                    Assert.Equal(FileUtilities.CR, result);
+                    Assert.Null(result);
                 }
             }
 
             [Fact]
-            public void DataWithCRAtTheEnd_ReturnCR()
+            public void DataWithCRAtTheEnd_ReturnNull()
             {
-                var data = Encoding.Unicode.GetBytes("abcdefghijklmnopqrstuvwxyz" + FileUtilities.CR);
+                var data = Encoding.UTF8.GetBytes("abcdefghijklmnopqrstuvwxyz" + FileUtilities.CR);
                 using (var stream = new MemoryStream(data, false))
                 {
                     string? result = FileUtilities.DetectEndOfLine(stream);
-                    Assert.Equal(FileUtilities.CR, result);
+                    Assert.Null(result);
                 }
             }
 
             [Fact]
-            public void DataWithCRAtTheBufferEnd_ReturnCR()
+            public void DataWithCRAtTheBufferEnd_ReturnNull()
             {
-                var data = Encoding.Unicode.GetBytes("abcdefghijklmnopqrstuvwxyz" + FileUtilities.CR);
+                var data = Encoding.UTF8.GetBytes("abcdefghijklmnopqrstuvwxyz" + FileUtilities.CR);
                 using (var stream = new MemoryStream(data, false))
                 {
                     string? result = FileUtilities.DetectEndOfLine(stream, bufferSize: data.Length);
-                    Assert.Equal(FileUtilities.CR, result);
+                    Assert.Null(result);
                 }
             }
         }
@@ -114,7 +111,7 @@ namespace UnitTests.Utilities
             [Fact]
             public void DataWithLFInTheMiddle_ReturnLF()
             {
-                var data = Encoding.Unicode.GetBytes("abcdefghijklmnopq" + FileUtilities.LF + "rstuvwxyz");
+                var data = Encoding.UTF8.GetBytes("abcdefghijklmnopq" + FileUtilities.LF + "rstuvwxyz");
                 using (var stream = new MemoryStream(data, false))
                 {
                     string? result = FileUtilities.DetectEndOfLine(stream);
@@ -125,7 +122,51 @@ namespace UnitTests.Utilities
             [Fact]
             public void DataWithLFAtTheEnd_ReturnLF()
             {
-                var data = Encoding.Unicode.GetBytes("abcdefghijklmnopqrstuvwxyz" + FileUtilities.LF);
+                var data = Encoding.UTF8.GetBytes("abcdefghijklmnopqrstuvwxyz" + FileUtilities.LF);
+                using (var stream = new MemoryStream(data, false))
+                {
+                    string? result = FileUtilities.DetectEndOfLine(stream);
+                    Assert.Equal(FileUtilities.LF, result);
+                }
+            }
+
+            [Fact]
+            public void DataWithLFAtTheBufferEndAndCRBeforeLFButNotRightBeforeIt_ReturnLF()
+            {
+                var data = Encoding.UTF8.GetBytes("a" + FileUtilities.CR + "bcdefghijklmnopqrstuvwxyz" + FileUtilities.LF);
+                using (var stream = new MemoryStream(data, false))
+                {
+                    string? result = FileUtilities.DetectEndOfLine(stream, bufferSize: data.Length);
+                    Assert.Equal(FileUtilities.LF, result);
+                }
+            }
+
+            [Fact]
+            public void DataWithLFInTheMiddleAndCRBeforeLFButNotRightBeforeIt_ReturnLF()
+            {
+                var data = Encoding.UTF8.GetBytes("abcdefghi" + FileUtilities.CR + "jklmnopq" + FileUtilities.LF + "rstuvwxyz");
+                using (var stream = new MemoryStream(data, false))
+                {
+                    string? result = FileUtilities.DetectEndOfLine(stream);
+                    Assert.Equal(FileUtilities.LF, result);
+                }
+            }
+
+            [Fact]
+            public void DataWithLFAtTheEndAndCRBeforeLFButNotRightBeforeIt_ReturnLF()
+            {
+                var data = Encoding.UTF8.GetBytes("abcdefghijklmnopqrstuv" + FileUtilities.CR + "wxyz" + FileUtilities.LF);
+                using (var stream = new MemoryStream(data, false))
+                {
+                    string? result = FileUtilities.DetectEndOfLine(stream);
+                    Assert.Equal(FileUtilities.LF, result);
+                }
+            }
+
+            [Fact]
+            public void DataWithLFInTheMiddleAndCRAfterLF_ReturnLF()
+            {
+                var data = Encoding.UTF8.GetBytes("abcdefghijklmnopq" + FileUtilities.LF + "rstuvw" + FileUtilities.CR + "xyz");
                 using (var stream = new MemoryStream(data, false))
                 {
                     string? result = FileUtilities.DetectEndOfLine(stream);
@@ -136,7 +177,7 @@ namespace UnitTests.Utilities
             [Fact]
             public void DataWithLFAtTheBufferEnd_ReturnLF()
             {
-                var data = Encoding.Unicode.GetBytes("abcdefghijklmnopqrstuvwxyz" + FileUtilities.LF);
+                var data = Encoding.UTF8.GetBytes("abcdefghijklmnopqrstuvwxyz" + FileUtilities.LF);
                 using (var stream = new MemoryStream(data, false))
                 {
                     string? result = FileUtilities.DetectEndOfLine(stream, bufferSize: data.Length);
@@ -150,7 +191,7 @@ namespace UnitTests.Utilities
             [Fact]
             public void DataWithCRLFInTheMiddle_ReturnCRLF()
             {
-                var data = Encoding.Unicode.GetBytes("abcdefghijklmnopq" + FileUtilities.CRLF + "rstuvwxyz");
+                var data = Encoding.UTF8.GetBytes("abcdefghijklmnopq" + FileUtilities.CRLF + "rstuvwxyz");
                 using (var stream = new MemoryStream(data, false))
                 {
                     string? result = FileUtilities.DetectEndOfLine(stream);
@@ -161,7 +202,7 @@ namespace UnitTests.Utilities
             [Fact]
             public void DataWithCRLFAtTheEnd_ReturnCRLF()
             {
-                var data = Encoding.Unicode.GetBytes("abcdefghijklmnopqrstuvwxyz" + FileUtilities.CRLF);
+                var data = Encoding.UTF8.GetBytes("abcdefghijklmnopqrstuvwxyz" + FileUtilities.CRLF);
                 using (var stream = new MemoryStream(data, false))
                 {
                     string? result = FileUtilities.DetectEndOfLine(stream);
@@ -172,7 +213,7 @@ namespace UnitTests.Utilities
             [Fact]
             public void DataWithCRLFAtTheBufferEnd_ReturnCRLF()
             {
-                var data = Encoding.Unicode.GetBytes("abcdefghijklmnopqrstuvwxyz" + FileUtilities.CRLF);
+                var data = Encoding.UTF8.GetBytes("abcdefghijklmnopqrstuvwxyz" + FileUtilities.CRLF);
                 using (var stream = new MemoryStream(data, false))
                 {
                     string? result = FileUtilities.DetectEndOfLine(stream, bufferSize: data.Length);
@@ -183,9 +224,9 @@ namespace UnitTests.Utilities
             [Fact]
             public void DataWithSplitCRLF_ReturnCRLF()
             {
-                // Unicode encoding uses 2 bytes per character, so the CRLF sequence will be split across two buffer
+                // UTF-8 encoding uses 2 bytes per character, so the CRLF sequence will be split across two buffer
                 // reads when the buffer size is set to 40 bytes (20 characters).
-                var data = Encoding.Unicode.GetBytes("abcdefghijklmnopqrs" + FileUtilities.CRLF + "tuvwxyz");
+                var data = Encoding.UTF8.GetBytes("abcdefghijklmnopqrs" + FileUtilities.CRLF + "tuvwxyz");
                 using (var stream = new MemoryStream(data, false))
                 {
                     string? result = FileUtilities.DetectEndOfLine(stream, bufferSize: 40);
@@ -199,7 +240,7 @@ namespace UnitTests.Utilities
             [Fact]
             public void StreamPositionReturnsToOriginalPosition()
             {
-                var data = Encoding.Unicode.GetBytes("abcdefghijklmnopqrstuvwxyz" + FileUtilities.CRLF);
+                var data = Encoding.UTF8.GetBytes("abcdefghijklmnopqrstuvwxyz" + FileUtilities.CRLF);
                 using (var stream = new MemoryStream(data, false))
                 {
                     var originalPosition = stream.Position;
